@@ -1,17 +1,4 @@
-"""
-Indian Railways Train Schedule - Data Analysis Project
-=======================================================
-5 Objectives:
-  OBJ 1 — Route Frequency
-  OBJ 2 — Speed & Efficiency
-  OBJ 3 — Peak Departure Hours
-  OBJ 4 — Station Hubs
-  OBJ 5 — Train Type Comparison
-"""
 
-# ─────────────────────────────────────────────
-# STEP 1: LOAD LIBRARIES
-# ─────────────────────────────────────────────
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -24,17 +11,6 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import warnings
 warnings.filterwarnings('ignore')
 
-print("=" * 60)
-print("   INDIAN RAILWAYS - DATA ANALYSIS PROJECT")
-print("=" * 60)
-print("✅ STEP 1: Libraries loaded!\n")
-
-# ─────────────────────────────────────────────
-# STEP 2: DATA CLEANING
-# ─────────────────────────────────────────────
-print("=" * 60)
-print("STEP 2: DATA CLEANING")
-print("=" * 60)
 
 df = pd.read_csv(r'C:\Users\Lenovo\Downloads\isl_wise_train_detail_03082015_v1.csv')
 
@@ -65,11 +41,9 @@ df.dropna(subset=['distance', 'arrival_minutes', 'departure_minutes'], inplace=T
 print(f"Raw rows: {before} → Clean rows: {len(df)}")
 print(f"Trains: {df['train_no.'].nunique()} | Stations: {df['station_code'].nunique()}")
 
-# ── FEATURE ENGINEERING ──────────────────────
-# Route = Source → Destination
 df['route'] = df['source_station_code'] + ' → ' + df['destination_station_code']
 
-# Travel time per train (max departure − min arrival in minutes)
+
 train_times = df.groupby('train_no.').agg(
     total_distance=('distance', 'max'),
     min_arrival=('arrival_minutes', 'min'),
@@ -85,7 +59,6 @@ train_times = train_times[train_times['travel_time_hrs'] > 0]
 train_times['speed_kmph'] = train_times['total_distance'] / train_times['travel_time_hrs']
 train_times = train_times[(train_times['speed_kmph'] > 10) & (train_times['speed_kmph'] < 300)]
 
-# Train type from name
 def classify_train(name):
     name = str(name).upper()
     if 'RAJDHANI' in name:   return 'Rajdhani'
@@ -102,22 +75,31 @@ train_times['train_type'] = train_times['train_name'].apply(classify_train)
 df['train_type']          = df['train_name'].apply(classify_train)
 df['departure_hour']      = (df['departure_minutes'] / 60).astype(int) % 24
 
-print("✅ Feature engineering done!\n")
+#EDA
 
-# ─────────────────────────────────────────────
-# STEP 3: EDA
-# ─────────────────────────────────────────────
-print("=" * 60)
-print("STEP 3: EDA")
-print("=" * 60)
-print(df[['distance','stop_duration','departure_minutes']].describe().round(2))
 
-# ─────────────────────────────────────────────
-# STEP 4: 10 MEANINGFUL VISUALIZATIONS
-# ─────────────────────────────────────────────
-print("\n" + "=" * 60)
-print("STEP 4: VISUALIZATIONS  (close each window for next)")
-print("=" * 60)
+
+print(f"\n Statistical Summary:\n{df[['distance','arrival_minutes','departure_minutes','stop_duration']].describe().round(2)}")
+
+# Unique counts
+print(f"\n Unique Trains   : {df['train_no.'].nunique()}")
+print(f"️  Unique Stations : {df['station_code'].nunique()}")
+print(f" Max Distance    : {df['distance'].max()} km")
+print(f" Min Distance    : {df['distance'].min()} km")
+print(f" Avg Distance    : {df['distance'].mean():.2f} km")
+
+# Stops per train
+stops_per_train = df.groupby('train_no.')['islno'].max().reset_index()
+stops_per_train.columns = ['train_no', 'total_stops']
+print(f"\n Avg Stops per Train : {stops_per_train['total_stops'].mean():.2f}")
+print(f" Max Stops           : {stops_per_train['total_stops'].max()}")
+print(f" Min Stops           : {stops_per_train['total_stops'].min()}")
+
+# Top 10 busiest stations
+top_stations = df['station_code'].value_counts().head(10)
+print(f"\n Top 10 Busiest Stations:\n{top_stations}")
+
+
 
 BG    = '#0f0f1a'
 PANEL = '#16213e'
@@ -140,12 +122,9 @@ def make_fig(title, figsize=(12, 6)):
     ax.set_axisbelow(True)
     return fig, ax
 
-# ══════════════════════════════════════════════════════════
-# OBJ 1 — ROUTE FREQUENCY
-# ══════════════════════════════════════════════════════════
 
 # CHART 1: Top 15 Routes by Number of Trains
-print("\n📊 Chart 1: Top 15 Routes by Train Count (OBJ 1)...")
+print("\ Chart 1: Top 15 Routes by Train Count (OBJ 1)...")
 route_freq = df.groupby('route')['train_no.'].nunique().sort_values(ascending=False).head(15)
 fig1, ax1 = make_fig('OBJ 1 — Chart 1/2: Top 15 Most Frequent Train Routes', figsize=(13, 7))
 bars = ax1.barh(route_freq.index[::-1], route_freq.values[::-1], color=COLORS[:15], edgecolor=BG, height=0.65)
@@ -160,7 +139,7 @@ plt.tight_layout()
 plt.show()
 
 # CHART 2: Top 10 Source Stations × Top 8 Dest — Heatmap Matrix
-print("📊 Chart 2: Route Frequency Matrix Heatmap (OBJ 1)...")
+print(" Chart 2: Route Frequency Matrix Heatmap (OBJ 1)...")
 top_src  = df['source_station_code'].value_counts().head(10).index
 top_dest = df['destination_station_code'].value_counts().head(8).index
 matrix   = df[df['source_station_code'].isin(top_src) & df['destination_station_code'].isin(top_dest)]
@@ -182,12 +161,10 @@ ax2.set_yticklabels(ax2.get_yticklabels(), rotation=0,  color='#dddddd')
 plt.tight_layout()
 plt.show()
 
-# ══════════════════════════════════════════════════════════
-# OBJ 2 — SPEED & EFFICIENCY
-# ══════════════════════════════════════════════════════════
+
 
 # CHART 3: Average Speed by Train Type — Clustered Bar
-print("📊 Chart 3: Average Speed by Train Type (OBJ 2)...")
+print(" Chart 3: Average Speed by Train Type (OBJ 2)...")
 speed_by_type = train_times.groupby('train_type')['speed_kmph'].agg(['mean','median','count']).reset_index()
 speed_by_type = speed_by_type[speed_by_type['count'] >= 5].sort_values('mean', ascending=False)
 
@@ -210,7 +187,7 @@ plt.tight_layout()
 plt.show()
 
 # CHART 4: Speed vs Distance Scatter (coloured by train type)
-print("📊 Chart 4: Speed vs Distance Scatter (OBJ 2)...")
+print(" Chart 4: Speed vs Distance Scatter (OBJ 2)...")
 fig4, ax4 = make_fig('OBJ 2 — Chart 2/2: Speed vs Total Distance by Train Type', figsize=(12, 7))
 train_types_list = train_times['train_type'].unique()
 color_map = {t: COLORS[i % len(COLORS)] for i, t in enumerate(train_types_list)}
@@ -226,12 +203,10 @@ ax4.legend(facecolor=PANEL, labelcolor=WHITE, fontsize=8, markerscale=1.5,
 plt.tight_layout()
 plt.show()
 
-# ══════════════════════════════════════════════════════════
-# OBJ 3 — PEAK DEPARTURE HOURS
-# ══════════════════════════════════════════════════════════
+
 
 # CHART 5: Departure Frequency by Hour (Histogram / Line)
-print("📊 Chart 5: Peak Departure Hours (OBJ 3)...")
+print(" Chart 5: Peak Departure Hours (OBJ 3)...")
 hour_counts = df.groupby('departure_hour')['train_no.'].nunique().sort_index()
 fig5, ax5 = make_fig('OBJ 3 — Chart 1/2: Train Departures by Hour of Day', figsize=(13, 6))
 bars5 = ax5.bar(hour_counts.index, hour_counts.values,
@@ -255,7 +230,7 @@ plt.tight_layout()
 plt.show()
 
 # CHART 6: Departure Heatmap — Hour × Train Type
-print("📊 Chart 6: Departure Hour × Train Type Heatmap (OBJ 3)...")
+print(" Chart 6: Departure Hour × Train Type Heatmap (OBJ 3)...")
 heat_data = df.groupby(['departure_hour','train_type'])['train_no.'].nunique().unstack(fill_value=0)
 fig6, ax6 = plt.subplots(figsize=(14, 6))
 fig6.patch.set_facecolor(BG)
@@ -273,12 +248,9 @@ ax6.set_yticklabels(ax6.get_yticklabels(), rotation=0, color='#dddddd')
 plt.tight_layout()
 plt.show()
 
-# ══════════════════════════════════════════════════════════
-# OBJ 4 — STATION HUBS
-# ══════════════════════════════════════════════════════════
 
 # CHART 7: Bubble Chart — Top 30 Station Hubs
-print("📊 Chart 7: Station Hubs Bubble Chart (OBJ 4)...")
+print(" Chart 7: Station Hubs Bubble Chart (OBJ 4)...")
 station_trains   = df.groupby('station_code')['train_no.'].nunique().rename('train_count')
 station_arrivals = df.groupby('station_code')['arrival_minutes'].mean().rename('avg_arrival')
 station_dist     = df.groupby('station_code')['distance'].mean().rename('avg_dist')
@@ -313,7 +285,7 @@ plt.tight_layout()
 plt.show()
 
 # CHART 8: Top 20 Stations — Horizontal Bar (Trains + Stops)
-print("📊 Chart 8: Top 20 Station Hubs - Bar Chart (OBJ 4)...")
+print(" Chart 8: Top 20 Station Hubs - Bar Chart (OBJ 4)...")
 station_stops = df.groupby('station_code').size().rename('total_stops')
 hub_bar = pd.concat([station_trains, station_stops], axis=1).dropna()
 hub_bar = hub_bar.sort_values('train_count', ascending=False).head(20).reset_index()
@@ -330,12 +302,10 @@ ax8.legend(facecolor=PANEL, labelcolor=WHITE, fontsize=9)
 plt.tight_layout()
 plt.show()
 
-# ══════════════════════════════════════════════════════════
-# OBJ 5 — TRAIN TYPE COMPARISON
-# ══════════════════════════════════════════════════════════
+
 
 # CHART 9: Donut Chart — Train Type Share
-print("📊 Chart 9: Train Type Distribution Donut (OBJ 5)...")
+print("Chart 9: Train Type Distribution Donut (OBJ 5)...")
 type_counts = train_times['train_type'].value_counts()
 fig9, ax9 = plt.subplots(figsize=(10, 8))
 fig9.patch.set_facecolor(BG)
@@ -363,7 +333,7 @@ plt.tight_layout()
 plt.show()
 
 # CHART 10: Stacked Bar — Train Type × Avg Speed, Distance, Stops
-print("📊 Chart 10: Train Type Multi-Metric Stacked Comparison (OBJ 5)...")
+print(" Chart 10: Train Type Multi-Metric Stacked Comparison (OBJ 5)...")
 type_metrics = train_times.groupby('train_type').agg(
     avg_speed=('speed_kmph',     'mean'),
     avg_dist =('total_distance', 'mean'),
@@ -396,48 +366,38 @@ ax10.legend(facecolor=PANEL, labelcolor=WHITE, fontsize=9)
 plt.tight_layout()
 plt.show()
 
-print("\n✅ All 10 charts displayed!")
+print("\n All 10 charts displayed!")
 
-# ─────────────────────────────────────────────
-# STEP 5: HYPOTHESIS TESTING
-# ─────────────────────────────────────────────
-print("\n" + "=" * 60)
-print("STEP 5: HYPOTHESIS TESTING")
-print("=" * 60)
+
 
 # Test 1: T-Test — Speed difference between Express vs Rajdhani
 raj  = train_times[train_times['train_type']=='Rajdhani']['speed_kmph']
 expr = train_times[train_times['train_type']=='Express']['speed_kmph']
 if len(raj) > 5 and len(expr) > 5:
     t, p = stats.ttest_ind(raj, expr)
-    print(f"\n📌 T-Test: Rajdhani vs Express Speed")
+    print(f"\n T-Test: Rajdhani vs Express Speed")
     print(f"   Rajdhani Mean: {raj.mean():.1f} km/h | Express Mean: {expr.mean():.1f} km/h")
     print(f"   T={t:.3f} | P={p:.6f}")
-    print(f"   {'✅ Significant difference (p<0.05)' if p<0.05 else '❌ No significant difference'}")
+    print(f"   {' Significant difference (p<0.05)' if p<0.05 else ' No significant difference'}")
 
 # Test 2: ANOVA — Speed across all train types
 groups_speed = [train_times[train_times['train_type']==t]['speed_kmph'].dropna()
                 for t in train_times['train_type'].unique() if len(train_times[train_times['train_type']==t]) > 5]
 f, p2 = stats.f_oneway(*groups_speed)
-print(f"\n📌 ANOVA: Speed difference across all train types")
+print(f"\n ANOVA: Speed difference across all train types")
 print(f"   F={f:.3f} | P={p2:.6e}")
-print(f"   {'✅ Speeds differ significantly (p<0.05)' if p2<0.05 else '❌ No significant difference'}")
+print(f"   {' Speeds differ significantly (p<0.05)' if p2<0.05 else ' No significant difference'}")
 
 # Test 3: Chi-Square — Route vs Train Type
 ct = pd.crosstab(df['source_station_code'].where(df['source_station_code'].isin(
      df['source_station_code'].value_counts().head(6).index)),
      df['train_type']).dropna()
 chi2, p3, dof, _ = stats.chi2_contingency(ct)
-print(f"\n📌 Chi-Square: Route vs Train Type association")
+print(f"\n Chi-Square: Route vs Train Type association")
 print(f"   Chi2={chi2:.2f} | P={p3:.6e} | DOF={dof}")
-print(f"   {'✅ Route & Train Type are associated (p<0.05)' if p3<0.05 else '❌ Independent'}")
+print(f"   {'Route & Train Type are associated (p<0.05)' if p3<0.05 else ' Independent'}")
 
-# ─────────────────────────────────────────────
-# STEP 6: CREATE & TEST MODEL
-# ─────────────────────────────────────────────
-print("\n" + "=" * 60)
-print("STEP 6: MODEL — Predict Train Speed")
-print("=" * 60)
+
 
 model_df = train_times[['total_distance','num_stops','travel_time_hrs','speed_kmph']].dropna()
 X = model_df[['total_distance','num_stops','travel_time_hrs']]
@@ -454,9 +414,7 @@ for f, c in zip(X.columns, model.coef_):
     print(f"   {f:20s}: {c:.4f}")
 print(f"   {'Intercept':20s}: {model.intercept_:.4f}")
 
-# ─────────────────────────────────────────────
-# STEP 7: PREDICTION
-# ─────────────────────────────────────────────
+
 print("\n" + "=" * 60)
 print("STEP 7: PREDICTION — Speed Estimates")
 print("=" * 60)
@@ -471,12 +429,8 @@ for i in range(12):
     yp = y_pred[i]
     print(f"{d:>10.0f} | {s:>6.0f} | {ya:>13.1f} | {yp:>10.1f} | {ya-yp:>+8.1f}")
 
-# ─────────────────────────────────────────────
-# STEP 8: FINAL RESULTS
-# ─────────────────────────────────────────────
-print("\n" + "=" * 60)
-print("STEP 8: FINAL RESULTS")
-print("=" * 60)
+#final print
+
 
 mae  = mean_absolute_error(y_test, y_pred)
 rmse = np.sqrt(mean_squared_error(y_test, y_pred))
@@ -493,7 +447,7 @@ print(f"""
 +--------------------------------------------------+
 """)
 
-print("📌 KEY INSIGHTS BY OBJECTIVE:")
+print(" KEY INSIGHTS BY OBJECTIVE:")
 top_route = df.groupby('route')['train_no.'].nunique().idxmax()
 print(f"   OBJ 1 Route Freq   → Busiest route: {top_route}")
 fastest = train_times.groupby('train_type')['speed_kmph'].mean().idxmax()
@@ -506,5 +460,5 @@ print(f"   OBJ 5 Train Type   → Dominant type: {dominant} ({type_counts.max()}
 print(f"   Model R2 = {r2:.4f} — explains {r2*100:.1f}% of speed variance")
 
 print("\n" + "=" * 60)
-print("   PROJECT COMPLETE ✅")
+print("   PROJECT COMPLETE ")
 print("=" * 60)
